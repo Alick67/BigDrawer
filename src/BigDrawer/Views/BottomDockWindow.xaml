@@ -1,0 +1,347 @@
+<Window x:Class="BigDrawer.Views.BottomDockWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:svc="clr-namespace:BigDrawer.Services"
+        xmlns:ctrl="clr-namespace:BigDrawer.Controls"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ShowInTaskbar="False" ResizeMode="NoResize"
+        SizeToContent="Width" Height="96"
+        WindowStartupLocation="Manual"
+        AllowDrop="True" DragOver="Window_DragOver" Drop="Window_Drop"
+        FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="12"
+        Foreground="{DynamicResource TextBrush}">
+
+    <Window.Resources>
+        <!-- 纯容器样式：动画全部交由代码以 HandoffBehavior.SnapshotAndReplace 精确接管，杜绝放大后卡住 -->
+        <Style x:Key="DockIconButton" TargetType="Button">
+            <Setter Property="Width" Value="56" />
+            <Setter Property="Height" Value="68" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid Background="Transparent">
+                            <ContentPresenter x:Name="Host"
+                                              HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"
+                                              RenderTransformOrigin="0.5,0.5">
+                                <ContentPresenter.RenderTransform>
+                                    <ScaleTransform ScaleX="1" ScaleY="1" />
+                                </ContentPresenter.RenderTransform>
+                            </ContentPresenter>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 后台应用仪表盘小按钮（参考 Ant Design DashboardOutlined 浑厚线条） -->
+        <Style x:Key="DockMiniTrayButton" TargetType="Button">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <ctrl:SquircleBorder x:Name="Bd" CornerRadius="10"
+                                             Background="Transparent"
+                                             BorderBrush="Transparent" BorderThickness="1">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </ctrl:SquircleBorder>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#2AFFFFFF" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#38FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#42FFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 图标下方柔和倒影渐变遮罩 -->
+        <LinearGradientBrush x:Key="ReflectionMask" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#66FFFFFF" Offset="0" />
+            <GradientStop Color="#00FFFFFF" Offset="1" />
+        </LinearGradientBrush>
+    </Window.Resources>
+
+    <!-- 四周留足放大空间（约 14px），确保从中心点向四周放大 1.24× 时绝不裁剪 -->
+    <Grid x:Name="RootGrid" Margin="14,12,14,12" VerticalAlignment="Center"
+          ContextMenuOpening="Dock_ContextMenuOpening">
+        <Grid.ContextMenu>
+            <ContextMenu x:Name="DockMenu">
+                <MenuItem x:Name="MenuOpenItem" Header="打开" Visibility="Collapsed" Click="MenuOpen_Click" />
+                <MenuItem x:Name="MenuRevealItem" Header="打开所在文件夹" Visibility="Collapsed" Click="MenuReveal_Click" />
+                <MenuItem x:Name="MenuRemoveItem" Header="从应用栏移除" Visibility="Collapsed" Click="MenuRemove_Click" />
+                <Separator x:Name="MenuItemSep" Visibility="Collapsed" />
+                <MenuItem x:Name="MenuLockItem" Header="锁定" IsCheckable="True" Click="MenuLock_Click" />
+                <MenuItem x:Name="MenuBorderItem" Header="显示边框" IsCheckable="True" Click="MenuBorder_Click" />
+                <MenuItem x:Name="MenuTopmostItem" Header="窗口置顶" IsCheckable="True" Click="MenuTopmost_Click" />
+                <MenuItem Header="重置到底部居中" Click="MenuResetPos_Click" />
+                <Separator />
+                <MenuItem Header="自定义底部应用栏…" Click="MenuCustomize_Click" />
+                <MenuItem Header="隐藏底部应用栏" Click="MenuHide_Click" />
+            </ContextMenu>
+        </Grid.ContextMenu>
+
+        <!-- 无框/有框共用容器（连续曲率圆角）：无框模式使用 #01000000 保证空白区域可拖动 -->
+        <ctrl:SquircleBorder x:Name="DockShell" CornerRadius="20"
+                             Background="#01000000"
+                             BorderBrush="Transparent" BorderThickness="0"
+                             Padding="12,2,12,2"
+                             MouseLeftButtonDown="DockShell_MouseLeftButtonDown">
+
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+
+                <!-- 未锁定时的轻巧拖拽抓手（锁定后自动隐藏） -->
+                <Border x:Name="DragGrip" Width="16" Height="42" Margin="0,0,4,6"
+                        VerticalAlignment="Center" Background="Transparent"
+                        Cursor="SizeAll" Opacity="0.3" ToolTip="按住拖动应用栏位置（拖动时按住 Shift 自动桌面居中；可在设置/右键中锁定）"
+                        MouseLeftButtonDown="DockShell_MouseLeftButtonDown">
+                    <UniformGrid Columns="2" Rows="3" Width="9" Height="15"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Ellipse Width="3" Height="3" Fill="#E6FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Ellipse Width="3" Height="3" Fill="#E6FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Ellipse Width="3" Height="3" Fill="#E6FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Ellipse Width="3" Height="3" Fill="#E6FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Ellipse Width="3" Height="3" Fill="#E6FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Ellipse Width="3" Height="3" Fill="#E6FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </UniformGrid>
+                </Border>
+
+                <!-- 内置默认 1：Windows 开始按钮 -->
+                <Button x:Name="StartBtn" Style="{StaticResource DockIconButton}"
+                        ToolTip="开始菜单" Click="StartMenu_Click"
+                        MouseEnter="IconBtn_MouseEnter" MouseLeave="IconBtn_MouseLeave"
+                        PreviewMouseLeftButtonDown="IconBtn_PreviewMouseDown"
+                        PreviewMouseLeftButtonUp="IconBtn_PreviewMouseUp"
+                        LostMouseCapture="IconBtn_LostMouseCapture">
+                    <StackPanel HorizontalAlignment="Center" Margin="0,4,0,0">
+                        <Grid Width="35" Height="35">
+                            <Grid x:Name="WinGlyph" Width="28" Height="28"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="2.2" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="2.2" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Rectangle Grid.Row="0" Grid.Column="0" RadiusX="1.6" RadiusY="1.6">
+                                    <Rectangle.Fill>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#4CC2FF" Offset="0" />
+                                            <GradientStop Color="#1F9CF0" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Rectangle.Fill>
+                                </Rectangle>
+                                <Rectangle Grid.Row="0" Grid.Column="2" RadiusX="1.6" RadiusY="1.6">
+                                    <Rectangle.Fill>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#35B6FF" Offset="0" />
+                                            <GradientStop Color="#1282E3" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Rectangle.Fill>
+                                </Rectangle>
+                                <Rectangle Grid.Row="2" Grid.Column="0" RadiusX="1.6" RadiusY="1.6">
+                                    <Rectangle.Fill>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#21A5F5" Offset="0" />
+                                            <GradientStop Color="#0B6BCB" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Rectangle.Fill>
+                                </Rectangle>
+                                <Rectangle Grid.Row="2" Grid.Column="2" RadiusX="1.6" RadiusY="1.6">
+                                    <Rectangle.Fill>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#148DE8" Offset="0" />
+                                            <GradientStop Color="#0856B0" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Rectangle.Fill>
+                                </Rectangle>
+                            </Grid>
+                        </Grid>
+
+                        <Rectangle Width="28" Height="9" Margin="0,1.5,0,0"
+                                   HorizontalAlignment="Center" IsHitTestVisible="False"
+                                   Opacity="0.24" OpacityMask="{StaticResource ReflectionMask}">
+                            <Rectangle.Fill>
+                                <VisualBrush Visual="{Binding ElementName=WinGlyph}" Stretch="Fill">
+                                    <VisualBrush.RelativeTransform>
+                                        <ScaleTransform ScaleY="-1" CenterY="0.5" />
+                                    </VisualBrush.RelativeTransform>
+                                </VisualBrush>
+                            </Rectangle.Fill>
+                        </Rectangle>
+                    </StackPanel>
+                </Button>
+
+                <!-- 内置默认 2：打开大抽屉主界面 -->
+                <Button x:Name="MainBtn" Style="{StaticResource DockIconButton}"
+                        ToolTip="打开叠页" Click="OpenMain_Click"
+                        MouseEnter="IconBtn_MouseEnter" MouseLeave="IconBtn_MouseLeave"
+                        PreviewMouseLeftButtonDown="IconBtn_PreviewMouseDown"
+                        PreviewMouseLeftButtonUp="IconBtn_PreviewMouseUp"
+                        LostMouseCapture="IconBtn_LostMouseCapture">
+                    <StackPanel HorizontalAlignment="Center" Margin="0,4,0,0">
+                        <Grid Width="35" Height="35">
+                            <Grid x:Name="DrawerGlyph" Width="28" Height="28"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  Background="Transparent">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="6" />
+                                    <RowDefinition Height="5" />
+                                    <RowDefinition Height="6" />
+                                    <RowDefinition Height="5" />
+                                    <RowDefinition Height="6" />
+                                </Grid.RowDefinitions>
+
+                                <Rectangle Grid.Row="0" Width="28" Height="6" RadiusX="3" RadiusY="3"
+                                           HorizontalAlignment="Center">
+                                    <Rectangle.Fill>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#4CC2FF" Offset="0" />
+                                            <GradientStop Color="#1F9CF0" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Rectangle.Fill>
+                                </Rectangle>
+
+                                <Rectangle Grid.Row="2" Width="28" Height="6" RadiusX="3" RadiusY="3"
+                                           HorizontalAlignment="Center">
+                                    <Rectangle.Fill>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#2EAFF8" Offset="0" />
+                                            <GradientStop Color="#117EE0" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Rectangle.Fill>
+                                </Rectangle>
+
+                                <Rectangle Grid.Row="4" Width="28" Height="6" RadiusX="3" RadiusY="3"
+                                           HorizontalAlignment="Center">
+                                    <Rectangle.Fill>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#1893EB" Offset="0" />
+                                            <GradientStop Color="#0856B0" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Rectangle.Fill>
+                                </Rectangle>
+                            </Grid>
+                        </Grid>
+
+                        <Rectangle Width="28" Height="9" Margin="0,1.5,0,0"
+                                   HorizontalAlignment="Center" IsHitTestVisible="False"
+                                   Opacity="0.24" OpacityMask="{StaticResource ReflectionMask}">
+                            <Rectangle.Fill>
+                                <VisualBrush Visual="{Binding ElementName=DrawerGlyph}" Stretch="Fill">
+                                    <VisualBrush.RelativeTransform>
+                                        <ScaleTransform ScaleY="-1" CenterY="0.5" />
+                                    </VisualBrush.RelativeTransform>
+                                </VisualBrush>
+                            </Rectangle.Fill>
+                        </Rectangle>
+                    </StackPanel>
+                </Button>
+
+                <!-- 分隔细线（仅有自定义应用时显示） -->
+                <Rectangle x:Name="UserSep" Width="1" Height="28" Margin="6,0,6,6"
+                           VerticalAlignment="Center" Visibility="Collapsed"
+                           Fill="#40FFFFFF" IsHitTestVisible="False" />
+
+                <!-- 用户手动加入的应用列表 -->
+                <ItemsControl x:Name="UserItemsHost" VerticalAlignment="Center">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Style="{StaticResource DockIconButton}"
+                                    Tag="{Binding}" ToolTip="{Binding DisplayName}"
+                                    Click="UserItem_Click"
+                                    MouseEnter="IconBtn_MouseEnter" MouseLeave="IconBtn_MouseLeave"
+                                    PreviewMouseLeftButtonDown="IconBtn_PreviewMouseDown"
+                                    PreviewMouseLeftButtonUp="IconBtn_PreviewMouseUp"
+                                    LostMouseCapture="IconBtn_LostMouseCapture"
+                                    PreviewMouseRightButtonUp="UserItem_PreviewRightMouseUp">
+                                <StackPanel HorizontalAlignment="Center" Margin="0,4,0,0">
+                                    <Image x:Name="AppImg" Source="{Binding Icon}" Width="35" Height="35"
+                                           RenderOptions.BitmapScalingMode="HighQuality" />
+
+                                    <Rectangle Width="35" Height="10" Margin="0,1.5,0,0" IsHitTestVisible="False"
+                                               Opacity="0.22" OpacityMask="{StaticResource ReflectionMask}">
+                                        <Rectangle.Fill>
+                                            <VisualBrush Visual="{Binding ElementName=AppImg}" Stretch="Fill">
+                                                <VisualBrush.RelativeTransform>
+                                                    <ScaleTransform ScaleY="-1" CenterY="0.5" />
+                                                </VisualBrush.RelativeTransform>
+                                            </VisualBrush>
+                                        </Rectangle.Fill>
+                                    </Rectangle>
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- 后台应用仪表盘按钮（呼出大抽屉自绘后台应用栏，不唤出隐藏任务栏） -->
+                <Button x:Name="TrayChevronBtn" Style="{StaticResource DockMiniTrayButton}"
+                        Margin="6,0,0,6" VerticalAlignment="Center"
+                        ToolTip="后台运行的应用"
+                        PreviewMouseLeftButtonDown="TrayChevronBtn_PreviewMouseDown"
+                        Click="TrayChevronBtn_Click">
+                    <Viewbox Width="20" Height="20" Stretch="Uniform">
+                        <Canvas Width="24" Height="24">
+                            <Path Data="{x:Static svc:IconGeo.DashboardArc}"
+                                  StrokeThickness="2.7"
+                                  StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round"
+                                  Fill="Transparent">
+                                <Path.Stroke>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <GradientStop Color="#F5FAFF" Offset="0" />
+                                        <GradientStop Color="#C7E0FF" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Path.Stroke>
+                            </Path>
+                            <Path Data="{x:Static svc:IconGeo.DashboardNeedle}"
+                                  StrokeThickness="2.7"
+                                  StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round">
+                                <Path.Stroke>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <GradientStop Color="#F5FAFF" Offset="0" />
+                                        <GradientStop Color="#C7E0FF" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Path.Stroke>
+                            </Path>
+                            <Ellipse Width="5.2" Height="5.2" Canvas.Left="9.4" Canvas.Top="10.9">
+                                <Ellipse.Fill>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <GradientStop Color="#F5FAFF" Offset="0" />
+                                        <GradientStop Color="#C7E0FF" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Ellipse.Fill>
+                            </Ellipse>
+                        </Canvas>
+                    </Viewbox>
+                </Button>
+            </StackPanel>
+        </ctrl:SquircleBorder>
+    </Grid>
+</Window>

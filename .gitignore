@@ -1,0 +1,21 @@
+# .NET build outputs & IDE files
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.pdb
+.toolchain/
+
+# Published binaries, local user data & installers
+dist/
+dist-standalone/
+安装包/
+卸载.exe
+*.zip
+*.log
+
+# OS files
+Thumbs.db
+.DS_Store
+desktop.ini

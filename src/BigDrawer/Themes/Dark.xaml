@@ -1,0 +1,71 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- 深色液态玻璃主题：冷调深海磨砂 + 细腻蓝白折射高光 -->
+    <SolidColorBrush x:Key="WindowBrush" Color="#111622" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#161C2B" />
+    <SolidColorBrush x:Key="SidebarBrush" Color="#0F1420" />
+    <SolidColorBrush x:Key="HeaderBrush" Color="#131926" />
+    <SolidColorBrush x:Key="DialogBrush" Color="#141A28" />
+    <SolidColorBrush x:Key="DesktopGroupBrush" Color="#151C2B" />
+    <SolidColorBrush x:Key="MenuBrush" Color="#161D2D" />
+
+    <SolidColorBrush x:Key="BorderBrush" Color="#28FFFFFF" />
+    <SolidColorBrush x:Key="BorderSoftBrush" Color="#18FFFFFF" />
+    <SolidColorBrush x:Key="TextBrush" Color="#F1F5FC" />
+    <SolidColorBrush x:Key="MutedBrush" Color="#B2BFD4" />
+    <SolidColorBrush x:Key="SubtleBrush" Color="#8F9CB5" />
+
+    <SolidColorBrush x:Key="AccentBrush" Color="#60A5FA" />
+    <SolidColorBrush x:Key="AccentPressBrush" Color="#3B82F6" />
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#2E3B82F6" />
+    <SolidColorBrush x:Key="AccentBorderBrush" Color="#6660A5FA" />
+    <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
+
+    <LinearGradientBrush x:Key="AccentGradientBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#60A5FA" Offset="0" />
+        <GradientStop Color="#3B82F6" Offset="1" />
+    </LinearGradientBrush>
+
+    <SolidColorBrush x:Key="HoverBrush" Color="#26FFFFFF" />
+    <SolidColorBrush x:Key="DangerBrush" Color="#F87171" />
+    <SolidColorBrush x:Key="DangerSoftBrush" Color="#33F87171" />
+    <SolidColorBrush x:Key="InputBrush" Color="#260F172A" />
+
+    <!-- 液态玻璃专属层次：高光洗层 / 对角 Fresnel 折射边 / 顶部镜面高光线 / 玻璃卡片 -->
+    <LinearGradientBrush x:Key="GlassSheenBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#1CFFFFFF" Offset="0" />
+        <GradientStop Color="#06FFFFFF" Offset="0.35" />
+        <GradientStop Color="#00FFFFFF" Offset="0.62" />
+        <GradientStop Color="#1A3B82F6" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="GlassRimBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#52FFFFFF" Offset="0" />
+        <GradientStop Color="#1CFFFFFF" Offset="0.35" />
+        <GradientStop Color="#14FFFFFF" Offset="0.7" />
+        <GradientStop Color="#4760A5FA" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="GlassTopHighlightBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#00FFFFFF" Offset="0" />
+        <GradientStop Color="#4DFFFFFF" Offset="0.22" />
+        <GradientStop Color="#3D93C5FD" Offset="0.78" />
+        <GradientStop Color="#00FFFFFF" Offset="1" />
+    </LinearGradientBrush>
+
+    <SolidColorBrush x:Key="GlassCardBrush" Color="#1CFFFFFF" />
+    <SolidColorBrush x:Key="GlassCardHoverBrush" Color="#2EFFFFFF" />
+    <SolidColorBrush x:Key="GlassCardBorderBrush" Color="#36FFFFFF" />
+    <SolidColorBrush x:Key="GlassPillBrush" Color="#24FFFFFF" />
+    <SolidColorBrush x:Key="GlassNavBrush" Color="#15FFFFFF" />
+    <SolidColorBrush x:Key="GlassSelectedPillBrush" Color="#2EFFFFFF" />
+    <SolidColorBrush x:Key="GlassSelectedPillBorderBrush" Color="#52FFFFFF" />
+    <SolidColorBrush x:Key="GlassSearchFrostBrush" Color="#45141C2B" />
+    <SolidColorBrush x:Key="GlassActionCircleBrush" Color="#59182234" />
+    <SolidColorBrush x:Key="GlassActionCircleHoverBrush" Color="#8824334D" />
+
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#33FFFFFF" />
+    <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#59FFFFFF" />
+
+</ResourceDictionary>
